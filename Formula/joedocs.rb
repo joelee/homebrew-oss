@@ -1,8 +1,8 @@
 class Joedocs < Formula
   desc "MCP server for multi-project documentation with git history and search"
   homepage "https://github.com/joelee/joedocs-mcp"
-  url "https://static.crates.io/crates/joedocs/joedocs-0.6.4.crate"
-  sha256 "a0359f90de32d2755527446c168366b5f372b5e11287555486a9ddb1ade2c26c"
+  url "https://static.crates.io/crates/joedocs/joedocs-0.6.5.crate"
+  sha256 "1d245273fcacf6f954650f22bab5e649ef6ad91bd4c4f012e8b5f91eca649dd2"
   license "Apache-2.0"
 
   depends_on "rust" => :build

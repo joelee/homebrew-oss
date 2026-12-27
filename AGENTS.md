@@ -32,7 +32,7 @@ The repository name is intended to map to the GitHub repository `joelee/homebrew
 - A `cli-bot` formula exists and installs from the published crates.io package.
 - The formula currently targets `cli-bot` version `0.1.1`.
 - The formula checksum currently matches the crates.io release metadata.
-- A macOS GitHub Actions workflow exists at `.github/workflows/test-formula.yml`.
+- A GitHub Actions workflow for Linux and macOS exists at `.github/workflows/test-formula.yml`.
 - The workflow runs `brew install`, `brew test`, and `brew audit` for each formula a change touches.
 
 ## Important Constraints
@@ -88,11 +88,18 @@ one-time setup.
   default `GITHUB_TOKEN` do not start the Test Formula workflow.
 - `test-formula.yml` builds, tests and audits only the formulae whose
   `Formula/<name>.rb` a pull request or push changes. A change to the
-  workflow itself, the weekly schedule and a manual run test every formula;
-  a change that touches no formula tests none.
+  workflow or its scripts, the weekly schedule and a manual run test every
+  formula; a change that touches no formula tests none.
+- It runs `scripts/test-formula.sh` on `ubuntu-24.04` and `macos-latest`.
+  Linux must pass, so every formula must build and pass its test on Linux
+  too. macOS may go without a runner (GitHub often has none free), with a
+  warning; a macOS test that ran and failed fails the check.
+  `scripts/runner-gate.sh` tells the two apart. It is a copy from
+  `joelee/joedocs-mcp`, where its tests are: change it there first.
+- Never add a self-hosted runner: the repository is public.
 - The branch ruleset requires the `All formulae pass` check from
   `test-formula.yml`, so a bump merges only when the formula it changes
-  builds, tests and audits. The check also passes when no formula was chosen.
+  builds, tests and audits as above. The check also passes when no formula was chosen.
 - `scripts/bump-formula.sh FORMULA [VERSION]` sets `url` and `sha256` from
   crates.io for `cli-bot`, `joedocs` and `passalong`. For `gmail-tool` it
   runs `scripts/update-homebrew-formula.sh` from gmail-tool's default branch
@@ -101,8 +108,8 @@ one-time setup.
   `scripts/bump-formula.sh` and the choices and list in `bump-formula.yml`.
   `test-formula.yml` finds formulae in `Formula/` by itself.
 
-To bump by hand, run `scripts/bump-formula.sh <formula> [X.Y.Z]`, validate on
-macOS as below, then commit and push.
+To bump by hand, run `scripts/bump-formula.sh <formula> [X.Y.Z]`, validate as
+below, then commit and push.
 
 ## Known Gaps
 
@@ -113,14 +120,14 @@ macOS as below, then commit and push.
 ## Suggested Next Steps
 
 1. Push this repository to `https://github.com/joelee/homebrew-oss`
-2. Let the macOS GitHub Actions workflow validate the tap
+2. Let the GitHub Actions workflow validate the tap
 3. Test `brew install joelee/oss/cli-bot` on a real macOS machine
 4. Add more formulae under `Formula/` as needed
 5. Build bottles so users do not compile from source
 
 ## Verification
 
-Useful commands for a Homebrew-focused session on macOS. Homebrew refuses
+Useful commands for a Homebrew-focused session on macOS or Linux. Homebrew refuses
 formulae from untrusted taps. Run `brew trust joelee/oss` after tapping a
 local folder, as the workflow does: it then records the folder, while run
 before tapping it records the GitHub name, which a local tap never matches.
@@ -129,7 +136,7 @@ Do not set the deprecated `HOMEBREW_NO_REQUIRE_TAP_TRUST`.
 ```bash
 brew tap joelee/oss /path/to/homebrew-oss
 brew trust joelee/oss
-brew install --build-from-source joelee/oss/cli-bot
-brew test joelee/oss/cli-bot
-brew audit --strict joelee/oss/cli-bot
+scripts/test-formula.sh cli-bot   # install from source, test, audit
 ```
+
+`scripts/test-formula.sh` works with the Bash 3.2 that macOS has: keep it so.

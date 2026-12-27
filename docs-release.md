@@ -4,14 +4,20 @@ Formula updates are automated. When an upstream project publishes a release,
 the [Bump Formula](.github/workflows/bump-formula.yml) workflow opens a
 pull request that points the formula at it and turns on auto-merge. The
 [Test Formula](.github/workflows/test-formula.yml) workflow builds, tests and
-audits the bumped formula on macOS, and the pull request merges once that
-passes.
+audits the bumped formula on Linux and macOS, and the pull request merges once
+that passes.
 
 Test Formula tests only the formulae whose `Formula/<name>.rb` a pull request
-or push changes. A change to the workflow itself tests every formula, and so
-do its weekly scheduled run and a run started by hand from the Actions tab,
+or push changes. A change to the workflow or its scripts tests every formula,
+and so do its weekly scheduled run and a run started by hand from the Actions tab,
 which catch breakage from new macOS, Homebrew or Rust releases. A change that
 touches no formula, such as a README edit, tests none.
+
+Linux must pass. macOS is optional in one case only: GitHub often has no macOS
+runner free, and cancels a job that has waited about 15 minutes for one. The
+pull request then merges without the macOS test, with a warning on the run,
+which GitHub still shows as failed or cancelled. A macOS test that ran and
+failed blocks the merge. See [Test on a Mac by hand](#test-on-a-mac-by-hand).
 
 ```
 upstream tag vX.Y.Z ─▶ publish to crates.io / PyPI ─▶ repository_dispatch ─┐
@@ -45,6 +51,36 @@ formula.
 A failing Test Formula check stops auto-merge and leaves the pull request
 open. Push a fix to its branch, and it merges once the checks pass. To start
 over, close the pull request, delete its branch, and run the workflow again.
+
+## Test on a Mac by hand
+
+When GitHub had no macOS runner, run the same test on an Apple silicon Mac.
+`scripts/test-formula.sh` builds a formula from source, tests it and audits
+it, as the workflow does. It tests the tap that Homebrew has installed, so run
+the tap's own copy. After the merge:
+
+```bash
+brew update
+"$(brew --repository joelee/oss)/scripts/test-formula.sh" joedocs
+```
+
+Before the merge, check out the pull request in the tap first, here number 42,
+and go back to `main` afterwards:
+
+```bash
+brew update
+cd "$(brew --repository joelee/oss)"
+git fetch origin pull/42/head && git checkout FETCH_HEAD
+scripts/test-formula.sh joedocs
+git switch main
+```
+
+A formula that is already installed is upgraded or rebuilt, and each one stays
+installed. If joedocs runs as a service, restart it afterwards with
+`brew services restart joedocs`.
+
+Do not connect a Mac to this repository as a self-hosted runner. The repository
+is public, so a stranger's pull request could run code on it.
 
 ## Bump by hand
 
@@ -84,9 +120,11 @@ scripts/bump-formula.sh passalong 0.3.0
 3. **Settings → Rules → Rulesets → New branch ruleset** for the default
    branch: turn on **Require status checks to pass** and add
    **All formulae pass**. That check passes only when every formula Test
-   Formula chose to test passes, or when the change touches no formula.
-   Require only this check, not the per-formula `test-formula (...)` checks,
-   which do not run for formulae a change leaves alone. Without a required
+   Formula chose to test passes on Linux, and on macOS passes or got no
+   runner, or when the change touches no formula.
+   Require only this check, not the per-formula checks such as
+   `joedocs (ubuntu-24.04)`, which do not run for formulae a change leaves
+   alone. Without a required
    check, auto-merge has
    nothing to wait for.
 
@@ -155,9 +193,5 @@ cloned from a local folder, run it after `brew tap joelee/oss <folder>`, as
 the workflow does, so that it records the folder.
 
 ```bash
-for formula in cli-bot gmail-tool joedocs passalong; do
-  brew install --build-from-source "joelee/oss/$formula"
-  brew test "joelee/oss/$formula"
-  brew audit --strict "joelee/oss/$formula"
-done
+scripts/test-formula.sh cli-bot gmail-tool joedocs passalong
 ```
